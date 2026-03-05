@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Shopify Storefront Snapshot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="card">
+      <header class="card__header">
+        <p class="eyebrow">Store signal scan</p>
+        <h1>Shopify Storefront Snapshot</h1>
+        <p id="domain" class="domain">Waiting for active tab…</p>
+      </header>
+
+      <main class="card__content">
+        <p id="status" class="status">Loading current tab…</p>
+
+        <div class="actions">
+          <button id="scanButton" disabled>Run scan</button>
+          <button id="clearButton" class="ghost" disabled>Clear cache</button>
+        </div>
+
+        <section id="result" class="result hidden">
+          <div id="resultError" class="result-error hidden"></div>
+          <div id="resultSuccess" class="result-success hidden">
+            <div id="resultChips" class="chips"></div>
+            <div id="resultContent"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
