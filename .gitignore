@@ -1,0 +1,23 @@
+node_modules
+
+# AI coding tools and agent artifacts
+.cursor/
+.cody/
+.codeium/
+.tabnine/
+.aider*
+.codex/
+agent-transcripts/
+.agent/
+.ai/
+.composer/
+.claude/
+.anthropic/
+.copilot/
+.github/copilot/
+*.ai-generated/
+.ai-cache/
+.llm-cache/
+.mcp/
+*.agent.md
+*.ai.md

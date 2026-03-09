@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Shopify Storefront Snapshot",
+  "version": "1.0.0",
+  "description": "Scan Shopify storefronts and compute price, discount, and AOV signals.",
+  "action": {
+    "default_title": "Analyze Shopify store"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

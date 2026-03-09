@@ -15,6 +15,19 @@ const elements = {
   clearButton: document.getElementById('clearButton'),
 }
 
+const SIGNAL_BANNER = {
+  loyalty: { title: 'Loyalty', className: 'signal-badge--loyalty' },
+  quizzes: { title: 'Quizzes', className: 'signal-badge--quizzes' },
+  wishlists: { title: 'Wishlists', className: 'signal-badge--wishlists' },
+  reviews: { title: 'Reviews', className: 'signal-badge--reviews' },
+  pixels: { title: 'Pixels', className: 'signal-badge--pixels' },
+  affiliates: { title: 'Affiliates', className: 'signal-badge--affiliates' },
+  esps: { title: 'ESPs', className: 'signal-badge--esps' },
+  sms: { title: 'SMS', className: 'signal-badge--sms' },
+  popups: { title: 'Popups / opt-in', className: 'signal-badge--popups' },
+  shipping: { title: 'Shipping offers', className: 'signal-badge--shipping' },
+}
+
 function setStatus(text) {
   elements.status.textContent = text
 }
@@ -29,52 +42,9 @@ function formatCurrency(value) {
   return `$${Number(value).toFixed(2)}`
 }
 
-function addMetric(container, label, value) {
-  const row = document.createElement('div')
-  row.className = 'metric'
-  row.innerHTML = `
-    <span class="metric__label">${label}</span>
-    <span class="metric__value">${value}</span>
-  `
-  container.appendChild(row)
-}
-
-function renderHistogram(container, priceDistribution) {
-  if (!priceDistribution?.length) return
-  const maxCount = Math.max(...priceDistribution.map(b => b.count), 1)
-  const wrap = document.createElement('div')
-  wrap.className = 'histogram'
-  const title = document.createElement('p')
-  title.className = 'section-title'
-  title.textContent = 'Price distribution'
-  wrap.appendChild(title)
-  priceDistribution.forEach(bucket => {
-    const barWrap = document.createElement('div')
-    barWrap.className = 'histogram__bar-wrap'
-    const pct = maxCount > 0 ? (bucket.count / maxCount) * 100 : 0
-    barWrap.innerHTML = `
-      <span class="histogram__label">${bucket.label}</span>
-      <div class="histogram__bar-bg">
-        <div class="histogram__bar-fill" style="width: ${pct}%"></div>
-      </div>
-      <span class="histogram__count">${bucket.count}</span>
-    `
-    wrap.appendChild(barWrap)
-  })
-  container.appendChild(wrap)
-}
-
-const SIGNAL_BANNER = {
-  loyalty: { title: 'Loyalty', className: 'signal-badge--loyalty' },
-  quizzes: { title: 'Quizzes', className: 'signal-badge--quizzes' },
-  wishlists: { title: 'Wishlists', className: 'signal-badge--wishlists' },
-  reviews: { title: 'Reviews', className: 'signal-badge--reviews' },
-  pixels: { title: 'Pixels', className: 'signal-badge--pixels' },
-  affiliates: { title: 'Affiliates', className: 'signal-badge--affiliates' },
-  esps: { title: 'ESPs', className: 'signal-badge--esps' },
-  sms: { title: 'SMS', className: 'signal-badge--sms' },
-  popups: { title: 'Popups / opt-in', className: 'signal-badge--popups' },
-  shipping: { title: 'Shipping offers', className: 'signal-badge--shipping' },
+function formatNumber(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '--'
+  return Number(value).toLocaleString()
 }
 
 function flattenSignalItems(items) {
@@ -86,43 +56,245 @@ function flattenSignalItems(items) {
   )
 }
 
+function createSection(title, subtitle = '') {
+  const section = document.createElement('section')
+  section.className = 'panel-section'
+  section.innerHTML = `
+    <div class="section-head">
+      <h2>${title}</h2>
+      ${subtitle ? `<p>${subtitle}</p>` : ''}
+    </div>
+  `
+  return section
+}
+
+function addStatGrid(section, stats) {
+  const grid = document.createElement('div')
+  grid.className = 'stat-grid'
+
+  stats.forEach(stat => {
+    const card = document.createElement('article')
+    card.className = 'stat-card'
+    card.innerHTML = `
+      <span class="stat-card__label">${stat.label}</span>
+      <strong class="stat-card__value">${stat.value}</strong>
+      <span class="stat-card__meta">${stat.meta || ''}</span>
+    `
+    grid.appendChild(card)
+  })
+
+  section.appendChild(grid)
+}
+
+function renderHero(container, message) {
+  const evaluation = message.evaluation || {}
+  const scorecards = evaluation.scorecards || {}
+  const confidence = evaluation.confidence || {}
+  const metrics = message.metrics || {}
+  const hero = document.createElement('section')
+  hero.className = 'score-hero'
+  hero.innerHTML = `
+    <div class="score-hero__main">
+      <div class="score-ring">
+        <span class="score-ring__value">${scorecards.overallScore || 0}</span>
+        <span class="score-ring__label">Overall</span>
+      </div>
+      <div class="score-hero__copy">
+        <p class="kicker">${evaluation.verdict || 'Unrated'} store</p>
+        <h2>${message.domain}</h2>
+        <p class="hero-summary">
+          ${evaluation.theme?.length ? evaluation.theme.join(' • ') : 'Catalog and merchandising profile unavailable'}
+        </p>
+      </div>
+    </div>
+    <div class="score-hero__aside">
+      <div class="mini-kpi">
+        <span>Confidence</span>
+        <strong>${confidence.label || 'Low'} ${confidence.score || 0}</strong>
+      </div>
+      <div class="mini-kpi">
+        <span>Est. AOV</span>
+        <strong>${formatCurrency(metrics.estimatedAOV)}</strong>
+      </div>
+      <div class="mini-kpi">
+        <span>Price position</span>
+        <strong>${evaluation.summary?.pricePosition || '--'}</strong>
+      </div>
+    </div>
+  `
+  container.appendChild(hero)
+}
+
+function renderScorecards(container, evaluation) {
+  const section = createSection('Scorecards', 'Weighted evaluation across catalog, pricing, experience, growth, and operations.')
+  addStatGrid(section, [
+    { label: 'Catalog', value: `${evaluation.scorecards?.catalogScore || 0}`, meta: 'Assortment breadth and SKU health' },
+    { label: 'Pricing', value: `${evaluation.scorecards?.pricingScore || 0}`, meta: 'Price architecture and value framing' },
+    { label: 'Experience', value: `${evaluation.scorecards?.experienceScore || 0}`, meta: 'Trust, discovery, and onsite UX signals' },
+    { label: 'Growth', value: `${evaluation.scorecards?.growthScore || 0}`, meta: 'Acquisition, retention, and conversion signals' },
+    { label: 'Operations', value: `${evaluation.scorecards?.operationalScore || 0}`, meta: 'Availability, shipping, and execution readiness' },
+  ])
+  container.appendChild(section)
+}
+
+function renderCatalogSection(container, message) {
+  const metrics = message.metrics || {}
+  const section = createSection('Catalog Snapshot', 'Core storefront metrics derived from Shopify catalog data.')
+  addStatGrid(section, [
+    { label: 'Products', value: formatNumber(metrics.productCount), meta: `${formatNumber(metrics.skuCount)} variants scanned` },
+    { label: 'Median price', value: formatCurrency(metrics.medianPrice), meta: `Avg ${formatCurrency(metrics.avgPrice)}` },
+    { label: 'Price range', value: `${formatCurrency(metrics.minPrice)} - ${formatCurrency(metrics.maxPrice)}`, meta: `Spread ${formatCurrency(metrics.priceSpread)}` },
+    { label: 'Variant depth', value: formatNumber(metrics.variantPerProduct), meta: 'Average variants per product' },
+    { label: 'Availability', value: `${metrics.availabilityRate || 0}%`, meta: `${formatNumber(metrics.availableSkuCount)} sellable variants` },
+    { label: 'SKU coverage', value: `${metrics.skuCoverageRate || 0}%`, meta: `${formatNumber(metrics.skuCoverageCount)} variants carry SKU IDs` },
+    { label: 'Discount coverage', value: `${metrics.onSalePercentage || 0}%`, meta: metrics.discountRange ? `${metrics.discountRange.avgDiscount}% avg markdown` : 'No compare-at pricing detected' },
+    {
+      label: 'Shipping threshold',
+      value: metrics.freeShippingThreshold ? formatCurrency(metrics.freeShippingThreshold) : metrics.freeShippingItemThreshold ? `${metrics.freeShippingItemThreshold}+ items` : 'Not found',
+      meta: 'Detected from storefront messaging',
+    },
+  ])
+  container.appendChild(section)
+}
+
+function renderFindings(container, evaluation) {
+  const section = createSection('Assessment', 'What looks strong now and where the storefront appears under-instrumented.')
+  const wrap = document.createElement('div')
+  wrap.className = 'insight-grid'
+
+  const lists = [
+    { title: 'Strengths', items: evaluation.findings?.strengths || [] },
+    { title: 'Gaps', items: evaluation.findings?.gaps || [] },
+  ]
+
+  lists.forEach(group => {
+    const card = document.createElement('article')
+    card.className = 'insight-card'
+    card.innerHTML = `
+      <h3>${group.title}</h3>
+      <ul>
+        ${(group.items.length ? group.items : ['No clear findings.']).map(item => `<li>${item}</li>`).join('')}
+      </ul>
+    `
+    wrap.appendChild(card)
+  })
+
+  section.appendChild(wrap)
+  container.appendChild(section)
+}
+
+function renderOpportunities(container, evaluation) {
+  const opportunities = evaluation.findings?.opportunities || []
+  const section = createSection('Recommended Moves', 'Highest-leverage ideas suggested by the scan output.')
+  const list = document.createElement('div')
+  list.className = 'opportunity-list'
+
+  if (!opportunities.length) {
+    const empty = document.createElement('p')
+    empty.className = 'empty-copy'
+    empty.textContent = 'No immediate opportunities were generated from this scan.'
+    section.appendChild(empty)
+    container.appendChild(section)
+    return
+  }
+
+  opportunities.forEach(item => {
+    const row = document.createElement('article')
+    row.className = 'opportunity-card'
+    row.innerHTML = `
+      <div class="opportunity-card__top">
+        <h3>${item.title}</h3>
+        <span class="pill">${item.impact}</span>
+      </div>
+      <p>${item.detail}</p>
+    `
+    list.appendChild(row)
+  })
+
+  section.appendChild(list)
+  container.appendChild(section)
+}
+
+function renderPatterns(container, evaluation) {
+  const section = createSection('Detected Patterns', 'Onsite merchandising and offer patterns inferred from the storefront.')
+  const patterns = evaluation.patterns || []
+  const list = document.createElement('div')
+  list.className = 'pattern-list'
+
+  if (!patterns.length) {
+    const empty = document.createElement('p')
+    empty.className = 'empty-copy'
+    empty.textContent = 'No specific offer or merchandising patterns were confidently detected.'
+    section.appendChild(empty)
+    container.appendChild(section)
+    return
+  }
+
+  patterns.forEach(pattern => {
+    const item = document.createElement('article')
+    item.className = 'pattern-card'
+    item.innerHTML = `
+      <h3>${pattern.label}</h3>
+      <p>${pattern.evidence}</p>
+    `
+    list.appendChild(item)
+  })
+
+  section.appendChild(list)
+  container.appendChild(section)
+}
+
+function renderHistogram(container, priceDistribution) {
+  if (!priceDistribution?.length) return
+  const section = createSection('Price Architecture', 'Variant distribution by price band.')
+  const maxCount = Math.max(...priceDistribution.map(bucket => bucket.count), 1)
+  const wrap = document.createElement('div')
+  wrap.className = 'histogram'
+
+  priceDistribution.forEach(bucket => {
+    const row = document.createElement('div')
+    row.className = 'histogram__row'
+    const pct = maxCount > 0 ? (bucket.count / maxCount) * 100 : 0
+    row.innerHTML = `
+      <span class="histogram__label">${bucket.label}</span>
+      <div class="histogram__bar-bg">
+        <div class="histogram__bar-fill" style="width:${pct}%"></div>
+      </div>
+      <span class="histogram__count">${bucket.count}</span>
+    `
+    wrap.appendChild(row)
+  })
+
+  section.appendChild(wrap)
+  container.appendChild(section)
+}
+
 function renderSignalsTable(container, message) {
   const signals = message.signals || {}
   const metrics = message.metrics || {}
-  const p = signals.personalization || {}
-  const c = signals.channels || {}
-  const e = signals.emailSms || {}
+  const personalization = signals.personalization || {}
+  const channels = signals.channels || {}
+  const emailSms = signals.emailSms || {}
   const shippingOffers = signals.shippingOffers || []
 
   const shippingFromMetrics = []
-  if (metrics.freeShippingThreshold) {
-    shippingFromMetrics.push(`Free shipping over $${metrics.freeShippingThreshold}`)
-  }
-  if (metrics.freeShippingItemThreshold) {
-    shippingFromMetrics.push(`Free shipping on ${metrics.freeShippingItemThreshold}+ items`)
-  }
-  const allShipping = [...new Set([...shippingOffers, ...shippingFromMetrics])]
+  if (metrics.freeShippingThreshold) shippingFromMetrics.push(`Free shipping over $${metrics.freeShippingThreshold}`)
+  if (metrics.freeShippingItemThreshold) shippingFromMetrics.push(`Free shipping on ${metrics.freeShippingItemThreshold}+ items`)
 
   const rows = [
-    { key: 'loyalty', values: p.loyalty || [] },
-    { key: 'quizzes', values: p.quizzes || [] },
-    { key: 'wishlists', values: p.wishlists || [] },
-    { key: 'reviews', values: p.reviews || [] },
-    { key: 'pixels', values: flattenSignalItems(c.pixels) },
-    { key: 'affiliates', values: c.affiliates || [] },
-    { key: 'esps', values: e.esps || [] },
-    { key: 'sms', values: e.sms || [] },
-    { key: 'popups', values: e.popups || [] },
-    { key: 'shipping', values: allShipping },
+    { key: 'loyalty', values: personalization.loyalty || [] },
+    { key: 'quizzes', values: personalization.quizzes || [] },
+    { key: 'wishlists', values: personalization.wishlists || [] },
+    { key: 'reviews', values: personalization.reviews || [] },
+    { key: 'pixels', values: flattenSignalItems(channels.pixels) },
+    { key: 'affiliates', values: channels.affiliates || [] },
+    { key: 'esps', values: emailSms.esps || [] },
+    { key: 'sms', values: emailSms.sms || [] },
+    { key: 'popups', values: emailSms.popups || [] },
+    { key: 'shipping', values: [...new Set([...shippingOffers, ...shippingFromMetrics])] },
   ]
 
-  const wrap = document.createElement('div')
-  wrap.className = 'signals-table-wrap'
-  const title = document.createElement('p')
-  title.className = 'section-title'
-  title.textContent = 'Detected signals'
-  wrap.appendChild(title)
-
+  const section = createSection('Detected Stack', 'Tooling and channel signals collected from page markup and runtime assets.')
   const table = document.createElement('table')
   table.className = 'signals-table'
   table.innerHTML = `
@@ -135,56 +307,34 @@ function renderSignalsTable(container, message) {
     <tbody>
       ${rows.map(({ key, values }) => {
     const row = SIGNAL_BANNER[key]
-    const className = row.className
     const display = values.length
-      ? values.map(v => `<span class="signal-badge ${className}">${v}</span>`).join('')
+      ? values.map(value => `<span class="signal-badge ${row.className}">${value}</span>`).join('')
       : `<span class="signal-badge signal-badge--empty">None detected</span>`
+
     return `
-        <tr>
-          <td>${row.title}</td>
-          <td class="signals-table__value">${display}</td>
-        </tr>
-      `
+      <tr>
+        <td>${row.title}</td>
+        <td class="signals-table__value">${display}</td>
+      </tr>
+    `
   }).join('')}
     </tbody>
   `
 
-  wrap.appendChild(table)
-  container.appendChild(wrap)
+  section.appendChild(table)
+  container.appendChild(section)
 }
 
 function renderResult(message) {
   const container = elements.resultContent
   container.innerHTML = ''
-
-  const metrics = message.metrics || {}
-  addMetric(container, 'Products', metrics.productCount || 0)
-  addMetric(container, 'SKUs', metrics.skuCount || 0)
-  addMetric(container, 'Price min / max', `${formatCurrency(metrics.minPrice)} / ${formatCurrency(metrics.maxPrice)}`)
-  addMetric(container, 'Median price', formatCurrency(metrics.medianPrice))
-  addMetric(container, 'Average price', formatCurrency(metrics.avgPrice))
-  addMetric(container, 'AOV estimate', formatCurrency(metrics.estimatedAOV))
-  addMetric(container, 'AOV range', `${formatCurrency(metrics.estimatedAOVRange?.low)} - ${formatCurrency(metrics.estimatedAOVRange?.high)}`)
-  addMetric(container, 'On-sale', `${metrics.onSaleCount || 0} (${metrics.onSalePercentage || 0}%)`)
-
-  const shippingText = metrics.freeShippingThreshold
-    ? `Free shipping threshold: ${formatCurrency(metrics.freeShippingThreshold)}`
-    : metrics.freeShippingItemThreshold
-      ? `Free shipping threshold: ${metrics.freeShippingItemThreshold} items`
-      : 'Free shipping threshold not detected'
-  addMetric(container, 'Shipping policy', shippingText)
-
-  if (metrics.discountRange) {
-    addMetric(
-      container,
-      'Discount % range',
-      `${metrics.discountRange.minDiscount}% to ${metrics.discountRange.maxDiscount}% (${metrics.discountRange.discountedSkuCount} variants)`,
-    )
-  } else {
-    addMetric(container, 'Discount % range', 'No active markdown detected')
-  }
-
-  renderHistogram(container, metrics.priceDistribution)
+  renderHero(container, message)
+  renderScorecards(container, message.evaluation || {})
+  renderCatalogSection(container, message)
+  renderFindings(container, message.evaluation || {})
+  renderOpportunities(container, message.evaluation || {})
+  renderPatterns(container, message.evaluation || {})
+  renderHistogram(container, message.metrics?.priceDistribution || [])
   renderSignalsTable(container, message)
 }
 
@@ -201,13 +351,12 @@ function showResult(message, isError = false) {
   elements.resultError.classList.add('hidden')
   elements.resultError.textContent = ''
   elements.resultSuccess.classList.remove('hidden')
-
   elements.resultChips.innerHTML = `
-    <div class="chip">Canonical: <span class="chip__value">${message.canonicalDomain}</span></div>
-    <div class="chip">Source: <span class="chip__value">${message.canonicalSource}</span></div>
-    <div class="chip">Scan time: <span class="chip__value">${message.scanTime}ms</span></div>
+    <div class="meta-chip">Canonical <strong>${message.canonicalDomain}</strong></div>
+    <div class="meta-chip">Source <strong>${message.canonicalSource}</strong></div>
+    <div class="meta-chip">Scan time <strong>${message.scanTime}ms</strong></div>
+    <div class="meta-chip">Updated <strong>${new Date(message.timestamp).toLocaleString()}</strong></div>
   `
-
   renderResult(message)
 }
 
@@ -237,6 +386,7 @@ function sendMessageToTab(tabId, message) {
 
 async function ensureContentScript(tabId) {
   if (!chrome.scripting) throw new Error('Content script injection is unavailable in this browser context.')
+
   return new Promise((resolve, reject) => {
     chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }, () => {
       if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message))
@@ -247,18 +397,33 @@ async function ensureContentScript(tabId) {
 
 function collectPageDataFromTab() {
   if (!state.tabId) return Promise.reject(new Error('No active tab is available for scanning.'))
+
   return sendMessageToTab(state.tabId, { action: 'collectPageData' }).catch(async error => {
     const isMissingReceiver =
       error.message.includes('Receiving end does not exist') || error.message.includes('Could not establish connection')
+
     if (!isMissingReceiver) throw error
     await ensureContentScript(state.tabId)
     return sendMessageToTab(state.tabId, { action: 'collectPageData' })
   })
 }
 
+async function loadCachedResult() {
+  const cached = await sendMessageToBackground({ action: 'getCached', domain: state.domain })
+  if (cached && cached.success !== false) {
+    showResult(cached)
+    setStatus(`Loaded cached audit for ${state.domain}`)
+    return
+  }
+
+  elements.result.classList.add('hidden')
+  setStatus(`No cached audit for ${state.domain}. Run a fresh audit.`)
+}
+
 async function loadActiveTab() {
   const tabs = await new Promise(resolve => chrome.tabs.query({ active: true, currentWindow: true }, resolve))
   const activeTab = tabs?.[0]
+
   if (!activeTab?.id || !activeTab.url) {
     setStatus('Open a valid storefront tab to start scanning.')
     setButtonsEnabled(false)
@@ -277,7 +442,7 @@ async function loadActiveTab() {
     state.domain = parsedUrl.hostname
     elements.domain.textContent = state.domain
     setButtonsEnabled(true)
-    setStatus(`Ready to scan ${state.domain}`)
+    setStatus(`Ready to audit ${state.domain}`)
     await loadCachedResult()
   } catch {
     setStatus('Could not read active tab URL.')
@@ -285,19 +450,8 @@ async function loadActiveTab() {
   }
 }
 
-async function loadCachedResult() {
-  const cached = await sendMessageToBackground({ action: 'getCached', domain: state.domain })
-  if (cached && cached.success !== false) {
-    showResult(cached)
-    setStatus(`Loaded cached result for ${state.domain}`)
-    return
-  }
-  elements.result.classList.add('hidden')
-  setStatus(`No cached result for ${state.domain}. Run scan to compute signals.`)
-}
-
 async function handleScan() {
-  setStatus('Collecting storefront page data…')
+  setStatus('Collecting storefront data and computing evaluation…')
   setButtonsEnabled(false)
 
   try {
@@ -316,13 +470,15 @@ async function handleScan() {
       signals: pageData.signals || null,
     })
 
-    if (result.error || result.success === false) throw new Error(result.error || 'Scan failed')
+    if (result.error || result.success === false) {
+      throw new Error(result.error || 'Scan failed')
+    }
 
     showResult(result)
-    setStatus(`Scan complete for ${state.domain}`)
+    setStatus(`Audit complete for ${state.domain}`)
   } catch (error) {
     showResult(error.message || 'Unexpected scan error', true)
-    setStatus(`Scan failed for ${state.domain}`)
+    setStatus(`Audit failed for ${state.domain}`)
   } finally {
     setButtonsEnabled(Boolean(state.tabId))
   }
@@ -332,12 +488,14 @@ async function handleClearCache() {
   setButtonsEnabled(false)
   setStatus('Clearing cache…')
   const response = await sendMessageToBackground({ action: 'clearCache', domain: state.domain })
+
   if (response?.success) {
     elements.result.classList.add('hidden')
     setStatus(`Cache cleared for ${state.domain}`)
   } else {
     setStatus(`Could not clear cache: ${response.error || 'Unknown error'}`)
   }
+
   setButtonsEnabled(Boolean(state.tabId))
 }
 
